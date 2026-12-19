@@ -9,7 +9,7 @@ A Proxy put in front of an ad server that dispatches transcoding and packaging o
 
 Run this service in the cloud with a single click.
 
-[![Badge OSC](https://img.shields.io/badge/Try%20it%20out!-1E3A8A?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTIiIGZpbGw9InVybCgjcGFpbnQwX2xpbmVhcl8yODIxXzMxNjcyKSIvPgo8Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI3IiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiLz4KPGRlZnM+CjxsaW5lYXJHcmFkaWVudCBpZD0icGFpbnQwX2xpbmVhcl8yODIxXzMxNjcyIiB4MT0iMTIiIHkxPSIwIiB4Mj0iMTIiIHkyPSIyNCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjQzE4M0ZGIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzREQzlGRiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+Cjwvc3ZnPgo=)](https://app.osaas.io/browse/eyevinn-ad-normalizer)
+[![Badge OSC](https://img.shields.io/badge/Try%20it%20out!-1E3A8A?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTIiIGZpbGw9InVybCgjcGFpbnQwX2xpbmVhcl8yODIxXzMxNjcyKSIvPgo8Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI3IiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiLz4KPGRlZnM+CjxsaW5lYXJHcmFkaWVudCBpZD0icGFpbnQwX2xpbmVhcl8yODIxXzMxNjcyIiB4MT0iMTIiIHkxPSIwIiB4Mj0iMTIiIHkyPSIyNCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjQzE4M0ZGIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzREQzlGRiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+Cjwvc3ZnPgo=)](https://www.liivo.ai/service/eyevinn-ad-normalizer.html)
 
 </div>
 
@@ -17,7 +17,7 @@ Run this service in the cloud with a single click.
 
 ## Quick Start with Open Source Cloud
 
-> **The fastest way to get started** — Launch a fully configured Ad Normalizer with all dependencies in [Eyevinn Open Source Cloud (OSaaS)](https://app.osaas.io/browse/eyevinn-ad-normalizer).
+> **The fastest way to get started** — Launch a fully configured Ad Normalizer with all dependencies in [Eyevinn Open Source Cloud (OSaaS)](https://www.liivo.ai/service/eyevinn-ad-normalizer.html).
 
 With Open Source Cloud you get:
 - Pre-configured Redis, SVT Encore, Encore Packager, and S3 storage
@@ -125,7 +125,7 @@ The most probable use case for this feature is making sure that broken ad assets
 
 ### Option 1: Open Source Cloud (Recommended)
 
-Use [Eyevinn Open Source Cloud](https://app.osaas.io/browse/eyevinn-ad-normalizer) to get a fully managed environment with all dependencies pre-configured. This is the recommended approach for most users.
+Use [Eyevinn Open Source Cloud](https://www.liivo.ai/service/eyevinn-ad-normalizer.html) to get a fully managed environment with all dependencies pre-configured. This is the recommended approach for most users.
 
 ### Option 2: Self-Hosted
 
@@ -143,7 +143,7 @@ To run the ad normalizer on your own infrastructure, you need:
 
 ## Usage (Self-Hosted)
 
-> **Using Open Source Cloud?** Environment variables are configured through the web interface — [get started here](https://app.osaas.io/browse/eyevinn-ad-normalizer).
+> **Using Open Source Cloud?** Environment variables are configured through the web interface — [get started here](https://www.liivo.ai/service/eyevinn-ad-normalizer.html).
 
 ### Environment variables
 
