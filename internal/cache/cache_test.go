@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unsafe"
 
 	"github.com/matryer/is"
 )
@@ -245,5 +246,26 @@ func BenchmarkGetKept(b *testing.B) {
 		for pb.Next() {
 			_, _ = c.Get("a", load)
 		}
+	})
+}
+
+// A key that is a part of an ad response must not keep the response in memory,
+// neither when it is first kept nor when it replaces an expired one.
+func TestKeptKeyIsCopied(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		is := is.New(t)
+		c, s := New[int64](ttl), &source{}
+		for range 2 {
+			response := string([]byte("<MediaFile>https://ads.example.com/a.mp4</MediaFile>"))
+			key := response[len("<MediaFile>") : len(response)-len("</MediaFile>")]
+			get(t, c, key, s.load)
+			is.Equal(len(c.entries), 1)
+			for kept := range c.entries {
+				is.Equal(kept, key)
+				is.True(unsafe.StringData(kept) != unsafe.StringData(key))
+			}
+			time.Sleep(ttl)
+		}
+		is.Equal(s.loads.Load(), int64(2))
 	})
 }
