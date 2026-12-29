@@ -4,6 +4,7 @@ package cache
 import (
 	"errors"
 	"maps"
+	"strings"
 	"sync"
 	"time"
 )
@@ -97,7 +98,8 @@ func (c *Cache[V]) Forget(key string) {
 }
 
 // keep stores a result if there is room. Expired entries are only removed when
-// their room is needed. c.mu must be held.
+// their room is needed. The key is copied, because it can be a part of a whole
+// ad response that would otherwise stay in memory with it. c.mu must be held.
 func (c *Cache[V]) keep(key string, value V, expires time.Time) {
 	if _, exists := c.entries[key]; !exists && len(c.entries) >= c.maxEntries {
 		now := time.Now()
@@ -110,5 +112,5 @@ func (c *Cache[V]) keep(key string, value V, expires time.Time) {
 			return
 		}
 	}
-	c.entries[key] = entry[V]{value: value, expires: expires}
+	c.entries[strings.Clone(key)] = entry[V]{value: value, expires: expires}
 }
