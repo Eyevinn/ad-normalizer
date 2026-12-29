@@ -8,6 +8,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Eyevinn/ad-normalizer/internal/logger"
 	"github.com/rs/xid"
@@ -35,6 +36,8 @@ type AdNormalizerConfig struct {
 	Port               int
 	KpiPostUrl         string
 	PProfPort          string
+	AssetCheckCacheTtl time.Duration // 0 means that every asset check is made
+	CreativeCacheTtl   time.Duration // 0 means that every lookup goes to Valkey
 }
 
 func ReadConfig() (AdNormalizerConfig, error) {
@@ -243,5 +246,27 @@ func ReadConfig() (AdNormalizerConfig, error) {
 		}
 	}
 
+	assetCheckCacheTtl, ttlErr := readCacheTtl("ASSET_CHECK_CACHE_TTL")
+	err = errors.Join(err, ttlErr)
+	conf.AssetCheckCacheTtl = assetCheckCacheTtl
+
+	creativeCacheTtl, ttlErr := readCacheTtl("CREATIVE_CACHE_TTL")
+	err = errors.Join(err, ttlErr)
+	conf.CreativeCacheTtl = creativeCacheTtl
+
 	return conf, err
+}
+
+// readCacheTtl reads a number of seconds. The cache is off if name is not set.
+func readCacheTtl(name string) (time.Duration, error) {
+	value, found := os.LookupEnv(name)
+	if !found {
+		return 0, nil
+	}
+	seconds, err := strconv.ParseUint(value, 10, 31)
+	if err != nil {
+		logger.Error("Failed to parse "+name, slog.String("error", err.Error()))
+		return 0, errors.New("invalid " + name + " format")
+	}
+	return time.Duration(seconds) * time.Second, nil
 }

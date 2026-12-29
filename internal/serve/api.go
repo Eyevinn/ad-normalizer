@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Eyevinn/VMAP/vmap"
+	"github.com/Eyevinn/ad-normalizer/internal/cache"
 	"github.com/Eyevinn/ad-normalizer/internal/config"
 	"github.com/Eyevinn/ad-normalizer/internal/encore"
 	"github.com/Eyevinn/ad-normalizer/internal/logger"
@@ -33,6 +34,9 @@ const manifestFormatPreference = "manifest-format"
 const jobPath = "/jobs"
 const blacklistPath = "/blacklist"
 
+// assetCheckTimeout bounds an asset check that other requests may wait for.
+const assetCheckTimeout = 10 * time.Second
+
 type API struct {
 	valkeyStore      store.Store
 	adServerUrl      url.URL
@@ -47,6 +51,8 @@ type API struct {
 	inFlightTtl      int
 	reportKpi        func(normalizerMetrics.AdsHandledEventArguments)
 	checkAssetExists func(assetUrl string) bool
+	cachedStore      *store.CachedStore // the same store as valkeyStore, or nil if creatives are not cached
+	assetChecks      *cache.Cache[bool] // nil if asset checks are not cached
 }
 
 func NewAPI(
@@ -71,6 +77,14 @@ func NewAPI(
 		reportKpi:      kpiReportFunc,
 	}
 	api.checkAssetExists = api.assetExists
+	if config.AssetCheckCacheTtl > 0 {
+		api.assetChecks = cache.New[bool](config.AssetCheckCacheTtl)
+		api.checkAssetExists = api.assetExistsCached
+	}
+	if config.CreativeCacheTtl > 0 {
+		api.cachedStore = store.NewCachedStore(valkeyStore, config.CreativeCacheTtl)
+		api.valkeyStore = api.cachedStore
+	}
 	return api
 }
 
@@ -570,9 +584,20 @@ func (api *API) partitionCreatives(
 			filteredOut++
 			continue
 		}
+		assetGone := urlFound && transcodeInfo.Status == "COMPLETED" && !api.checkAssetExists(transcodeInfo.Url)
+		if assetGone && api.cachedStore != nil {
+			transcodeInfo, urlFound, assetGone, err = api.recheckCreative(creative.CreativeId, transcodeInfo.Url)
+			if err != nil {
+				logger.Error("failed to get creative from store",
+					slog.String("error", err.Error()),
+					slog.String("creativeId", creative.CreativeId),
+				)
+				continue
+			}
+		}
 		if urlFound {
 			if transcodeInfo.Status == "COMPLETED" {
-				if api.checkAssetExists(transcodeInfo.Url) {
+				if !assetGone {
 					found[creative.CreativeId] = structure.ManifestAsset{
 						CreativeId:        creative.CreativeId,
 						MasterPlaylistUrl: structure.ManifestUrlForFormat(transcodeInfo.Url, manifestFormat),
@@ -625,18 +650,55 @@ func (api *API) partitionCreatives(
 	return found, missing, filteredOut
 }
 
+// recheckCreative looks past the cache for a creative whose asset is gone.
+// Another instance may have replaced the entry since it was cached here, and
+// the new entry must not be evicted.
+func (api *API) recheckCreative(
+	creativeId string,
+	goneUrl string,
+) (info structure.TranscodeInfo, found bool, assetGone bool, err error) {
+	info, found, err = api.cachedStore.Refresh(creativeId)
+	if err != nil || info.Status != "COMPLETED" {
+		return info, found, false, err
+	}
+	return info, found, info.Url == goneUrl || !api.checkAssetExists(info.Url), nil
+}
+
 // assetExists checks whether the master playlist URL still resolves to a live
 // asset. It issues a GET request and returns false only on a definitive 404.
 // Any other error (network failure, 5xx, timeout) is treated as "assume still
 // alive" so that a transient asset-server problem does not wipe the cache.
 func (api *API) assetExists(assetUrl string) bool {
-	resp, err := api.client.Get(assetUrl)
+	exists, _ := api.checkAsset(context.Background(), assetUrl)
+	return exists
+}
+
+// assetExistsCached is assetExists with confirmed assets kept in memory. A 404
+// or a failed check is not kept, so those assets are checked on every request.
+func (api *API) assetExistsCached(assetUrl string) bool {
+	exists, err := api.assetChecks.Get(assetUrl, func() (bool, bool, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), assetCheckTimeout)
+		defer cancel()
+		exists, confirmed := api.checkAsset(ctx, assetUrl)
+		return exists, confirmed, nil
+	})
+	return exists || err != nil
+}
+
+// checkAsset also reports whether the asset server confirmed that the asset
+// exists, rather than failed to answer.
+func (api *API) checkAsset(ctx context.Context, assetUrl string) (exists bool, confirmed bool) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, assetUrl, nil)
+	var resp *http.Response
+	if err == nil {
+		resp, err = api.client.Do(req)
+	}
 	if err != nil {
 		logger.Warn("asset existence check failed (assuming alive)",
 			slog.String("url", assetUrl),
 			slog.String("error", err.Error()),
 		)
-		return true
+		return true, false
 	}
 	defer resp.Body.Close()
 	// Drain body so the connection can be reused.
@@ -645,9 +707,9 @@ func (api *API) assetExists(assetUrl string) bool {
 		logger.Warn("asset existence check returned 404",
 			slog.String("url", assetUrl),
 		)
-		return false
+		return false, false
 	}
-	return true
+	return true, resp.StatusCode == http.StatusOK
 }
 
 type preIngestCreativeRequest struct {
