@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Eyevinn/VMAP/vmap"
@@ -222,6 +223,16 @@ func (e *EncoreHandlerGetJobErrorStub) CreateJob(creative *structure.ManifestAss
 	return structure.EncoreJob{}, nil
 }
 
+// dispatchJobsAndWait calls dispatchJobs and returns when the goroutines it
+// starts, and does not wait for, are done.
+func dispatchJobsAndWait(t *testing.T, api *API, creatives map[string]structure.ManifestAsset) {
+	t.Helper()
+	synctest.Test(t, func(*testing.T) {
+		api.dispatchJobs(creatives)
+		synctest.Wait()
+	})
+}
+
 // TestDispatchJobsDoesNotWriteQueuedMarkerOnSubmitError verifies that when
 // Encore submission fails the QUEUED marker is NOT written to the cache.
 // Before the fix CreateJob swallowed the error, so the marker was always written.
@@ -254,10 +265,7 @@ func TestDispatchJobsDoesNotWriteQueuedMarkerOnSubmitError(t *testing.T) {
 		CreativeId:        "fail-creative-id",
 		MasterPlaylistUrl: "http://example.com/ad.mp4",
 	}
-	api.dispatchJobs(map[string]structure.ManifestAsset{creative.CreativeId: creative})
-
-	// Give the goroutines a moment to complete.
-	time.Sleep(100 * time.Millisecond)
+	dispatchJobsAndWait(t, api, map[string]structure.ManifestAsset{creative.CreativeId: creative})
 
 	// No marker should have been written because submission failed.
 	is.Equal(storeStub.sets, 0)
@@ -296,10 +304,7 @@ func TestDispatchJobsWritesQueuedMarkerWithTtl(t *testing.T) {
 		CreativeId:        "ttl-creative-id",
 		MasterPlaylistUrl: "http://example.com/ad.mp4",
 	}
-	api.dispatchJobs(map[string]structure.ManifestAsset{creative.CreativeId: creative})
-
-	// Give the goroutines a moment to complete.
-	time.Sleep(100 * time.Millisecond)
+	dispatchJobsAndWait(t, api, map[string]structure.ManifestAsset{creative.CreativeId: creative})
 
 	// Marker must be written exactly once.
 	is.Equal(storeStub.sets, 1)
