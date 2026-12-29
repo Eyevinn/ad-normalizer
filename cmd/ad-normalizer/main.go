@@ -28,6 +28,8 @@ import (
 	"github.com/klauspost/compress/gzhttp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
+	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func main() {
@@ -75,8 +77,8 @@ func main() {
 	packagerMux.HandleFunc("/success", api.HandlePackagingSuccess)
 	packagerMux.HandleFunc("/failure", api.HandlePackagingFailure)
 
-	apiMuxChain := setupMiddleWare(apiMux, "api", otelEnabled)
-	packagerMuxChain := setupMiddleWare(packagerMux, "packager", otelEnabled)
+	apiMuxChain := setupMiddleWare(apiMux, "api", otelEnabled, config.TraceQueryStrings)
+	packagerMuxChain := setupMiddleWare(packagerMux, "packager", otelEnabled, config.TraceQueryStrings)
 	mainmux := http.NewServeMux()
 
 	mainmux.HandleFunc("/encoreCallback", api.HandleEncoreCallback)
@@ -172,7 +174,12 @@ func recovery(next http.Handler) http.HandlerFunc {
 	}
 }
 
-func setupMiddleWare(mainHandler http.Handler, name string, otelEnabled bool) http.Handler {
+func setupMiddleWare(
+	mainHandler http.Handler,
+	name string,
+	otelEnabled bool,
+	traceQueryStrings bool,
+) http.Handler {
 	compressorMiddleware, err := gzhttp.NewWrapper(gzhttp.MinSize(2000), gzhttp.CompressionLevel(gzip.BestSpeed))
 	if err != nil {
 		panic(err)
@@ -181,7 +188,12 @@ func setupMiddleWare(mainHandler http.Handler, name string, otelEnabled bool) ht
 	handlerChain := recovery(corsMiddleware(compressorMiddleware(mainHandler)))
 
 	if otelEnabled {
-		otelMiddleware := otelhttp.NewMiddleware(name, otelhttp.WithPropagators(otel.GetTextMapPropagator()))
+		otelOptions := []otelhttp.Option{otelhttp.WithPropagators(otel.GetTextMapPropagator())}
+		if !traceQueryStrings {
+			// otelhttp has no setting for this, but these attributes replace its own.
+			otelOptions = append(otelOptions, otelhttp.WithSpanOptions(trace.WithAttributes(semconv.URLQuery(""))))
+		}
+		otelMiddleware := otelhttp.NewMiddleware(name, otelOptions...)
 		handlerChain = recovery(otelMiddleware(corsMiddleware(compressorMiddleware(mainHandler))))
 	}
 

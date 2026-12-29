@@ -38,6 +38,7 @@ type AdNormalizerConfig struct {
 	PProfPort          string
 	AssetCheckCacheTtl time.Duration // 0 means that every asset check is made
 	CreativeCacheTtl   time.Duration // 0 means that every lookup goes to Valkey
+	TraceQueryStrings  bool
 }
 
 func ReadConfig() (AdNormalizerConfig, error) {
@@ -253,6 +254,16 @@ func ReadConfig() (AdNormalizerConfig, error) {
 	creativeCacheTtl, ttlErr := readCacheTtl("CREATIVE_CACHE_TTL")
 	err = errors.Join(err, ttlErr)
 	conf.CreativeCacheTtl = creativeCacheTtl
+
+	conf.TraceQueryStrings = true
+	if value, found := os.LookupEnv("TRACE_QUERY_STRINGS"); found {
+		traceQueryStrings, parseErr := strconv.ParseBool(value)
+		if parseErr != nil {
+			logger.Error("Failed to parse TRACE_QUERY_STRINGS", slog.String("error", parseErr.Error()))
+			err = errors.Join(err, errors.New("invalid TRACE_QUERY_STRINGS format"))
+		}
+		conf.TraceQueryStrings = traceQueryStrings
+	}
 
 	return conf, err
 }

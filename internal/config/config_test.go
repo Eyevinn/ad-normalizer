@@ -159,3 +159,40 @@ func TestCacheTtls(t *testing.T) {
 		})
 	}
 }
+
+func TestTraceQueryStrings(t *testing.T) {
+	cases := []struct {
+		name  string
+		value string // not set if "unset"
+		want  bool
+		valid bool
+	}{
+		{"on by default", "unset", true, true},
+		{"on", "true", true, true},
+		{"off", "false", false, true},
+		{"off in capitals", "FALSE", false, true},
+		{"not a boolean", "off", false, false},
+		{"empty", "", false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			is := is.New(t)
+			t.Setenv("ENCORE_URL", "http://demo-encore.osaas.io")
+			t.Setenv("REDIS_URL", "redis://demo-valkey.osaas.io")
+			t.Setenv("AD_SERVER_URL", "http://test-ad-server.osaas.io")
+			t.Setenv("OUTPUT_BUCKET_URL", "s3://test-bucket.osaas.io")
+			t.Setenv("ASSET_SERVER_URL", "http://test-asset-server.osaas.io")
+			t.Setenv("ROOT_URL", "http://ad-normalizer.osaas.io")
+			if c.value != "unset" {
+				t.Setenv("TRACE_QUERY_STRINGS", c.value)
+			}
+			config, err := ReadConfig()
+			is.Equal(config.TraceQueryStrings, c.want)
+			if c.valid {
+				is.NoErr(err)
+				return
+			}
+			is.True(err != nil && strings.Contains(err.Error(), "invalid TRACE_QUERY_STRINGS format"))
+		})
+	}
+}
