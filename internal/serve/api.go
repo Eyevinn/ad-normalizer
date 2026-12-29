@@ -1,7 +1,6 @@
 package serve
 
 import (
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,6 +21,7 @@ import (
 	"github.com/Eyevinn/ad-normalizer/internal/store"
 	"github.com/Eyevinn/ad-normalizer/internal/structure"
 	"github.com/Eyevinn/ad-normalizer/internal/util"
+	"github.com/klauspost/compress/gzip"
 	"go.opentelemetry.io/otel"
 )
 
@@ -752,10 +752,10 @@ func addVaryHeader(header http.Header, value string) {
 
 func decompressGzip(body io.Reader) ([]byte, error) {
 	zr, err := gzip.NewReader(body)
-	defer func() { _ = zr.Close() }()
 	if err != nil {
 		return []byte{}, err
 	}
+	defer func() { _ = zr.Close() }()
 	output, err := io.ReadAll(zr)
 	if err != nil {
 		return []byte{}, err
