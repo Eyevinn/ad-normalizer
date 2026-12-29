@@ -169,6 +169,7 @@ To run the ad normalizer on your own infrastructure, you need:
 | `CREATIVE_CACHE_TTL` | How long (in seconds) to keep transcoded creatives and blacklist lookups in memory. `0` asks redis on every request. See [Caching lookups](#caching-lookups) | 0              | no        |
 | `VERSION`           | The service version. Used for metrics and telemetry                                                                                                   | none           | no        |
 | `ENVIRONMENT`       | The environment the service is running in. Used for telemetry and metrics                                                                             | none           | no        |
+| `TRACE_QUERY_STRINGS` | Whether traces include the query string of each request (`url.query`). Set to `false` if your requests carry personal data, such as consent strings or advertising IDs | true           | no        |
 
 ### Caching lookups
 
