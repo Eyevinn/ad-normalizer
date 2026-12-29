@@ -165,8 +165,19 @@ To run the ad normalizer on your own infrastructure, you need:
 | `PACKAGING_QUEUE`   | The name of the redis queue used for packaging jobs                                                                                                   | package        | no        |
 | `ROOT_URL`          | The root url of the service in your environment, f.ex. `normalizer.domain.com`. used when creating callback URLs for transcoding and packaging jobs   | none           | yes       |
 | `IN_FLIGHT_TTL`     | The amount of time (in seconds) that a job can go without updates while still being considered in progress                                            | 3600           | no        |
+| `ASSET_CHECK_CACHE_TTL` | How long (in seconds) to remember that a transcoded asset exists. `0` checks every asset on every request. See [Caching lookups](#caching-lookups)    | 0              | no        |
+| `CREATIVE_CACHE_TTL` | How long (in seconds) to keep transcoded creatives and blacklist lookups in memory. `0` asks redis on every request. See [Caching lookups](#caching-lookups) | 0              | no        |
 | `VERSION`           | The service version. Used for metrics and telemetry                                                                                                   | none           | no        |
 | `ENVIRONMENT`       | The environment the service is running in. Used for telemetry and metrics                                                                             | none           | no        |
+
+### Caching lookups
+
+For every ad in a response, the normalizer looks up the creative and the blacklist in redis. If the creative has been transcoded, it also requests the asset to check that it still exists. The results can be kept in the memory of each instance, which shortens the response time and lowers the load on redis and the asset server. Both caches are off by default.
+
+- `ASSET_CHECK_CACHE_TTL`: an asset that was removed from the asset server can still be served for this long. Only a `200` response is remembered. While this cache is on, a check that takes more than 10 seconds counts as failed. As without the cache, an ad whose check fails is served, so an asset server that takes longer than that to answer `404` keeps a removed ad in the responses.
+- `CREATIVE_CACHE_TTL`: a change in redis made by another instance, such as a new blacklist entry, can take this long to have effect. Changes made by the instance itself have effect at once. Only creatives with a finished transcoding are kept, so new ads are served as soon as they are ready.
+
+Each instance keeps up to 10 000 creatives, 10 000 blacklist lookups and 10 000 asset checks. Lookups that do not fit are made on every request, as without the cache.
 
 ### Starting the service
 
