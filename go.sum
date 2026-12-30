@@ -1,7 +1,7 @@
 github.com/CarlLindqvist/xmltokenizer v0.0.10 h1:pdp+yJZTOijVnGR6oeuqecXY9zIt7O28A5JXbL6Yp00=
 github.com/CarlLindqvist/xmltokenizer v0.0.10/go.mod h1:OlBoGMMzCOY2cnz7NLSuBQjlVRYYbarlqbFelQf14XM=
-github.com/Eyevinn/VMAP v0.4.1 h1:fQxdLsj4YhciZXp2TvukcmP0Sxyc2r0JinI/qqpWnd4=
-github.com/Eyevinn/VMAP v0.4.1/go.mod h1:5n80N+ssgJzWJW6wb74c/Ayzo1pLRwMOptYmZ1TIThk=
+github.com/Eyevinn/VMAP v0.5.0 h1:9nD+BrPgy2gr0K0a/uUWjg997s4oTbup6o1PRk1+C7U=
+github.com/Eyevinn/VMAP v0.5.0/go.mod h1:5n80N+ssgJzWJW6wb74c/Ayzo1pLRwMOptYmZ1TIThk=
 github.com/EyevinnOSC/client-go v0.0.4 h1:4iZr7nAGJrL1dqka9rybyzESxQiLrv0rhZF+XBWw310=
 github.com/EyevinnOSC/client-go v0.0.4/go.mod h1:Y20c9F5BO3cdFToVxVUAb9+lRhilDmbnPVyOksLhnrI=
 github.com/alicebob/miniredis/v2 v2.41.0 h1:LnpAh9DPc7EVkpykUnub2L+yPnZF1INHaNvdCMJSmqI=
