@@ -39,9 +39,33 @@ func HashCreativeUrl(urlStr string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// linearCreative returns the first creative of ad that has a media file, or nil
+// if there is none. That is the case for a wrapper ad, for an ad without
+// creatives, and for one with only companion or non-linear creatives.
+//
+// That a creative has a Linear is not enough: the decoder also gives one to a
+// companion or non-linear creative with tracking events.
+func linearCreative(ad *vmap.Ad) *vmap.Creative {
+	if ad.InLine == nil {
+		return nil
+	}
+	for i := range ad.InLine.Creatives {
+		if linear := ad.InLine.Creatives[i].Linear; linear != nil && len(linear.MediaFiles) > 0 {
+			return &ad.InLine.Creatives[i]
+		}
+	}
+	return nil
+}
+
 func GetBestMediaFileFromVastAd(ad *vmap.Ad) *vmap.MediaFile {
 	bestMediaFile := &vmap.MediaFile{}
+	if ad.InLine == nil {
+		return bestMediaFile
+	}
 	for _, c := range ad.InLine.Creatives {
+		if c.Linear == nil {
+			continue
+		}
 		for _, m := range c.Linear.MediaFiles {
 			if m.Bitrate > bestMediaFile.Bitrate {
 				bestMediaFile = &m
@@ -51,6 +75,9 @@ func GetBestMediaFileFromVastAd(ad *vmap.Ad) *vmap.MediaFile {
 	return bestMediaFile
 }
 
+// GetCreatives returns the creative to serve for each ad, by its key. An ad
+// without a linear creative or without a key has nothing to transcode and is
+// left out.
 func GetCreatives(
 	vast *vmap.VAST,
 	keyField string,
@@ -59,7 +86,11 @@ func GetCreatives(
 	creatives := make(map[string]structure.ManifestAsset, len(vast.Ad))
 	for _, ad := range vast.Ad {
 		mediaFile := GetBestMediaFileFromVastAd(&ad)
-		adId := getKey(keyField, keyRegex, &ad, mediaFile)
+		adId, ok := getKey(keyField, keyRegex, &ad, mediaFile)
+		if !ok {
+			logger.Debug("Skipping ad without a usable linear creative", slog.String("id", ad.Id))
+			continue
+		}
 		creatives[adId] = structure.ManifestAsset{
 			CreativeId:        adId,
 			MasterPlaylistUrl: mediaFile.Text,
@@ -116,18 +147,26 @@ func CreateFillerAd(fillerUrl string, sequenceNum int) vmap.Ad {
 	}
 }
 
-func getKey(keyField, keyRegex string, ad *vmap.Ad, mediaFile *vmap.MediaFile) string {
-	var res string
+// getKey returns the key of the creative to serve for ad. ok is false if ad has
+// no linear creative, or no universal ad id when that is the key.
+func getKey(keyField, keyRegex string, ad *vmap.Ad, mediaFile *vmap.MediaFile) (res string, ok bool) {
+	creative := linearCreative(ad)
+	if creative == nil {
+		return "", false
+	}
 	switch keyField {
 	case "resolution":
 		res = strconv.Itoa(mediaFile.Width) + "x" + strconv.Itoa(mediaFile.Height)
 	case "url":
 		res = HashCreativeUrl(mediaFile.Text)
 	default:
+		if creative.UniversalAdId == nil {
+			return "", false
+		}
 		re := regexp.MustCompile(keyRegex)
-		res = re.ReplaceAllString(ad.InLine.Creatives[0].UniversalAdId.Id, "")
+		res = re.ReplaceAllString(creative.UniversalAdId.Id, "")
 	}
-	return res
+	return res, true
 }
 
 func UrlToKey(urlStr string) string {
@@ -158,10 +197,11 @@ func ConvertToAssetDescriptionSlice(vast *vmap.VAST) []structure.AssetDescriptio
 }
 
 func getAdDuration(ad vmap.Ad) vmap.Duration {
-	if len(ad.InLine.Creatives) == 0 || ad.InLine.Creatives[0].Linear == nil {
+	creative := linearCreative(&ad)
+	if creative == nil {
 		return vmap.Duration{}
 	}
-	return ad.InLine.Creatives[0].Linear.Duration
+	return creative.Linear.Duration
 }
 
 func convertToAssetDescription(mediaFile *vmap.MediaFile, duration vmap.Duration) structure.AssetDescription {
@@ -171,6 +211,8 @@ func convertToAssetDescription(mediaFile *vmap.MediaFile, duration vmap.Duration
 	}
 }
 
+// ReplaceMediaFiles replaces the media files of each ad with its asset. Ads
+// without an asset are removed, and so are those that GetCreatives leaves out.
 func ReplaceMediaFiles(
 	vast *vmap.VAST,
 	assets map[string]structure.ManifestAsset,
@@ -181,13 +223,16 @@ func ReplaceMediaFiles(
 	newAds := make([]vmap.Ad, 0, len(vast.Ad))
 	for _, ad := range vast.Ad {
 		mediaFile := GetBestMediaFileFromVastAd(&ad)
-		adId := getKey(keyField, keyRegex, &ad, mediaFile)
+		adId, ok := getKey(keyField, keyRegex, &ad, mediaFile)
+		if !ok {
+			continue
+		}
 		if asset, found := assets[adId]; found {
 			newAd := ad
 			newMediaFile := *mediaFile // Copy to overwrite
 			newMediaFile.Text = asset.MasterPlaylistUrl
 			newMediaFile.MediaType = manifestFormat.MediaType()
-			newAd.InLine.Creatives[0].Linear.MediaFiles = []vmap.MediaFile{
+			linearCreative(&newAd).Linear.MediaFiles = []vmap.MediaFile{
 				newMediaFile,
 			}
 			newAds = append(newAds, newAd)
