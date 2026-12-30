@@ -39,15 +39,18 @@ func HashCreativeUrl(urlStr string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// linearCreative returns the first creative of ad that has a Linear element, or
-// nil if there is none. That is the case for a wrapper ad, for an ad without
+// linearCreative returns the first creative of ad that has a media file, or nil
+// if there is none. That is the case for a wrapper ad, for an ad without
 // creatives, and for one with only companion or non-linear creatives.
+//
+// That a creative has a Linear is not enough: the decoder also gives one to a
+// companion or non-linear creative with tracking events.
 func linearCreative(ad *vmap.Ad) *vmap.Creative {
 	if ad.InLine == nil {
 		return nil
 	}
 	for i := range ad.InLine.Creatives {
-		if ad.InLine.Creatives[i].Linear != nil {
+		if linear := ad.InLine.Creatives[i].Linear; linear != nil && len(linear.MediaFiles) > 0 {
 			return &ad.InLine.Creatives[i]
 		}
 	}

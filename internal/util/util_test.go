@@ -153,6 +153,15 @@ const linearCreativeXml = `<Creative><UniversalAdId idRegistry="r">UA-1</Univers
 const companionCreativeXml = `<Creative><CompanionAds>` +
 	`<Companion width="1" height="1"></Companion></CompanionAds></Creative>`
 
+// The decoder gives a creative with tracking events a Linear, also if they are
+// those of a companion or a non-linear ad.
+const trackedCompanionXml = `<Creative><CompanionAds><Companion width="1" height="1"><TrackingEvents>` +
+	`<Tracking event="creativeView">http://example.com/t</Tracking></TrackingEvents></Companion>` +
+	`</CompanionAds></Creative>`
+
+const trackedNonLinearXml = `<Creative><UniversalAdId idRegistry="r">UA-2</UniversalAdId>` +
+	`<NonLinearAds><TrackingEvents><Tracking event="start">http://example.com/t</Tracking></TrackingEvents></NonLinearAds></Creative>`
+
 func inLineAd(creatives string) string {
 	return `<Ad id="1"><InLine><Creatives>` + creatives + `</Creatives></InLine></Ad>`
 }
@@ -169,6 +178,10 @@ func TestAdsWithoutLinearCreativeAreLeftOut(t *testing.T) {
 		{"empty creative only", inLineAd(`<Creative></Creative>`) + good, 1},
 		{"companion only", inLineAd(companionCreativeXml), 0},
 		{"companion before linear", inLineAd(companionCreativeXml + linearCreativeXml), 1},
+		{"tracked companion only", inLineAd(trackedCompanionXml), 0},
+		{"tracked companion before linear", inLineAd(trackedCompanionXml + linearCreativeXml), 1},
+		{"tracked non-linear only", inLineAd(trackedNonLinearXml), 0},
+		{"tracked non-linear before linear", inLineAd(trackedNonLinearXml + linearCreativeXml), 1},
 		{"companion after linear", inLineAd(linearCreativeXml + companionCreativeXml), 1},
 	}
 	for _, c := range cases {
@@ -189,6 +202,17 @@ func TestAdsWithoutLinearCreativeAreLeftOut(t *testing.T) {
 				err = ReplaceMediaFiles(&vast, creatives, "[^a-zA-Z0-9]", keyField, structure.ManifestFormatHLS)
 				is.NoErr(err)
 				is.Equal(len(vast.Ad), c.served)
+				for _, ad := range vast.Ad {
+					for _, creative := range ad.InLine.Creatives {
+						// Only the linear creative has a media file, and it is the asset.
+						isLinear := creative.UniversalAdId != nil && creative.UniversalAdId.Id == "UA-1"
+						hasMedia := creative.Linear != nil && len(creative.Linear.MediaFiles) > 0
+						is.Equal(hasMedia, isLinear)
+						if hasMedia {
+							is.Equal(creative.Linear.MediaFiles[0].Text, "http://example.com/1.m3u8")
+						}
+					}
+				}
 				for _, asset := range ConvertToAssetDescriptionSlice(&vast) {
 					is.Equal(asset.Uri, "http://example.com/1.m3u8")
 					is.Equal(asset.Duration, 10.0)

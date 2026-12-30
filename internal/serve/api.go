@@ -475,13 +475,14 @@ func (api *API) processVmap(
 		logger.Debug("Processing ad break", slog.String("breakId", adBreak.Id))
 		if adBreak.AdSource.VASTData.VAST != nil {
 			breakWg.Add(1)
-			go func(vastData *vmap.VAST, subdomain string, manifestFormat structure.ManifestFormat) {
+			go func(breakId string, vastData *vmap.VAST) {
 				defer breakWg.Done()
 				// The recovery middleware does not see a panic in this goroutine,
 				// which would stop the whole service.
 				defer func() {
 					if err := recover(); err != nil {
 						logger.Error("There was a panic in an ad break",
+							slog.String("breakId", breakId),
 							slog.Any("message", err),
 							slog.String("stack", string(debug.Stack())),
 						)
@@ -490,7 +491,7 @@ func (api *API) processVmap(
 					}
 				}()
 				api.findMissingAndDispatchJobs(vastData, subdomain, manifestFormat)
-			}(adBreak.AdSource.VASTData.VAST, subdomain, manifestFormat)
+			}(adBreak.Id, adBreak.AdSource.VASTData.VAST)
 		}
 	}
 	breakWg.Wait()
