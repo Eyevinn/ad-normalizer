@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -476,6 +477,18 @@ func (api *API) processVmap(
 			breakWg.Add(1)
 			go func(vastData *vmap.VAST, subdomain string, manifestFormat structure.ManifestFormat) {
 				defer breakWg.Done()
+				// The recovery middleware does not see a panic in this goroutine,
+				// which would stop the whole service.
+				defer func() {
+					if err := recover(); err != nil {
+						logger.Error("There was a panic in an ad break",
+							slog.Any("message", err),
+							slog.String("stack", string(debug.Stack())),
+						)
+						// Leave the break empty rather than serve ads that are not transcoded.
+						vastData.Ad = nil
+					}
+				}()
 				api.findMissingAndDispatchJobs(vastData, subdomain, manifestFormat)
 			}(adBreak.AdSource.VASTData.VAST, subdomain, manifestFormat)
 		}

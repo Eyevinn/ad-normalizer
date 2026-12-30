@@ -1229,3 +1229,24 @@ func setupTestServer() *httptest.Server {
 			}
 		}))
 }
+
+// panickingStore panics when a creative is looked up.
+type panickingStore struct{ *StoreStub }
+
+func (panickingStore) Get(string) (structure.TranscodeInfo, bool, error) { panic("boom") }
+
+func TestProcessVmapRecoversFromPanicInAdBreak(t *testing.T) {
+	is := is.New(t)
+	api, ts, storeStub, _ := setupApi()
+	defer ts.Close()
+	api.valkeyStore = panickingStore{storeStub}
+
+	f, err := os.ReadFile("../test_data/testVmap.xml")
+	is.NoErr(err)
+	vmapData, err := vmap.DecodeVmapScan(f)
+	is.NoErr(err)
+	is.True(len(vmapData.AdBreaks[0].AdSource.VASTData.VAST.Ad) > 0)
+
+	is.NoErr(api.processVmap(&vmapData, "", structure.ManifestFormatHLS))
+	is.Equal(len(vmapData.AdBreaks[0].AdSource.VASTData.VAST.Ad), 0) // no ads that are not transcoded
+}
