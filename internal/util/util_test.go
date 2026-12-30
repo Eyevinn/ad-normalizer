@@ -160,7 +160,8 @@ const trackedCompanionXml = `<Creative><CompanionAds><Companion width="1" height
 	`</CompanionAds></Creative>`
 
 const trackedNonLinearXml = `<Creative><UniversalAdId idRegistry="r">UA-2</UniversalAdId>` +
-	`<NonLinearAds><TrackingEvents><Tracking event="start">http://example.com/t</Tracking></TrackingEvents></NonLinearAds></Creative>`
+	`<NonLinearAds><TrackingEvents><Tracking event="start">http://example.com/t</Tracking>` +
+	`</TrackingEvents></NonLinearAds></Creative>`
 
 func inLineAd(creatives string) string {
 	return `<Ad id="1"><InLine><Creatives>` + creatives + `</Creatives></InLine></Ad>`
