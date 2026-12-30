@@ -27,6 +27,45 @@ func TestGetBestMediaFileFromVastAd(t *testing.T) {
 	is.Equal(res.Height, 720)
 }
 
+func TestGetBestMediaFileWithoutBitrate(t *testing.T) {
+	file := func(url string, bitrate, width int) vmap.MediaFile {
+		return vmap.MediaFile{Text: url, Bitrate: bitrate, Width: width, Height: width / 2}
+	}
+	cases := []struct {
+		name  string
+		files []vmap.MediaFile
+		want  string
+	}{
+		{"no files", nil, ""},
+		{"one file", []vmap.MediaFile{file("a", 0, 0)}, "a"},
+		{"no bitrates, largest last", []vmap.MediaFile{file("a", 0, 640), file("b", 0, 1920)}, "b"},
+		{"no bitrates, largest first", []vmap.MediaFile{file("a", 0, 1920), file("b", 0, 640)}, "a"},
+		{"no bitrates or sizes", []vmap.MediaFile{file("a", 0, 0), file("b", 0, 0)}, "a"},
+		{"a bitrate wins over a size", []vmap.MediaFile{file("a", 0, 1920), file("b", 1, 640)}, "b"},
+		{"a bitrate wins when it is first", []vmap.MediaFile{file("a", 1, 640), file("b", 0, 1920)}, "a"},
+		{"same bitrate keeps the first", []vmap.MediaFile{file("a", 5, 640), file("b", 5, 1920)}, "a"},
+		{"a file without a url is not used", []vmap.MediaFile{file("", 9, 1920), file("b", 0, 0)}, "b"},
+		{"no file with a url", []vmap.MediaFile{file("", 9, 1920)}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			is := is.New(t)
+			ad := vmap.Ad{InLine: &vmap.InLine{Creatives: []vmap.Creative{{Linear: &vmap.Linear{MediaFiles: c.files}}}}}
+			is.Equal(GetBestMediaFileFromVastAd(&ad).Text, c.want)
+
+			vast := vmap.VAST{Ad: []vmap.Ad{ad}}
+			creatives, leftOut := GetCreatives(&vast, "url", "")
+			if c.want == "" {
+				is.Equal(len(creatives), 0) // no job for an empty url
+				is.Equal(leftOut, 1)
+				return
+			}
+			is.Equal(creatives[HashCreativeUrl(c.want)].Source, c.want)
+			is.Equal(leftOut, 0)
+		})
+	}
+}
+
 func TestGetCreatives(t *testing.T) {
 	vast := DefaultVast()
 	is := is.New(t)
@@ -48,7 +87,8 @@ func TestGetCreatives(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.key, func(t *testing.T) {
-			creatives := GetCreatives(vast, c.key, c.regex)
+			creatives, leftOut := GetCreatives(vast, c.key, c.regex)
+			is.Equal(leftOut, 0)
 			is.Equal(len(creatives), 1)
 			is.Equal(creatives[c.expectedKey].CreativeId, c.expectedKey)
 			is.Equal(creatives[c.expectedKey].MasterPlaylistUrl, "http://example.com/video2.mp4")
@@ -192,7 +232,8 @@ func TestAdsWithoutLinearCreativeAreLeftOut(t *testing.T) {
 				vast, err := vmap.DecodeVastScan([]byte(`<VAST version="4.0">` + c.ads + `</VAST>`))
 				is.NoErr(err)
 
-				creatives := GetCreatives(&vast, keyField, "[^a-zA-Z0-9]")
+				creatives, leftOut := GetCreatives(&vast, keyField, "[^a-zA-Z0-9]")
+				is.Equal(leftOut, len(vast.Ad)-c.served)
 				is.Equal(len(creatives), c.served)
 				for key, creative := range creatives {
 					is.Equal(creative.Source, "http://example.com/1.mp4")
@@ -226,6 +267,10 @@ func TestAdsWithoutLinearCreativeAreLeftOut(t *testing.T) {
 func TestAdWithoutUniversalAdIdIsLeftOutWhenItIsTheKey(t *testing.T) {
 	is := is.New(t)
 	vast := DefaultVast() // has no universal ad id
-	is.Equal(len(GetCreatives(vast, "universalAdId", "[^a-zA-Z0-9]")), 0)
-	is.Equal(len(GetCreatives(vast, "url", "")), 1)
+	creatives, leftOut := GetCreatives(vast, "universalAdId", "[^a-zA-Z0-9]")
+	is.Equal(len(creatives), 0)
+	is.Equal(leftOut, 1)
+	creatives, leftOut = GetCreatives(vast, "url", "")
+	is.Equal(len(creatives), 1)
+	is.Equal(leftOut, 0)
 }

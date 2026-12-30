@@ -57,6 +57,10 @@ func linearCreative(ad *vmap.Ad) *vmap.Creative {
 	return nil
 }
 
+// GetBestMediaFileFromVastAd returns the media file with the highest bitrate, or
+// an empty one if ad has none with a URL. The bitrate is optional in VAST: a file
+// that has none comes after those that do, and the largest picture is used if no
+// file has one.
 func GetBestMediaFileFromVastAd(ad *vmap.Ad) *vmap.MediaFile {
 	bestMediaFile := &vmap.MediaFile{}
 	if ad.InLine == nil {
@@ -67,7 +71,7 @@ func GetBestMediaFileFromVastAd(ad *vmap.Ad) *vmap.MediaFile {
 			continue
 		}
 		for _, m := range c.Linear.MediaFiles {
-			if m.Bitrate > bestMediaFile.Bitrate {
+			if m.Text != "" && (bestMediaFile.Text == "" || betterMediaFile(&m, bestMediaFile)) {
 				bestMediaFile = &m
 			}
 		}
@@ -75,20 +79,30 @@ func GetBestMediaFileFromVastAd(ad *vmap.Ad) *vmap.MediaFile {
 	return bestMediaFile
 }
 
-// GetCreatives returns the creative to serve for each ad, by its key. An ad
-// without a linear creative or without a key has nothing to transcode and is
-// left out.
+// betterMediaFile reports whether a is to be used rather than b. Between files
+// with the same bitrate the first one is kept, as the choice is part of the key.
+func betterMediaFile(a, b *vmap.MediaFile) bool {
+	if a.Bitrate > 0 || b.Bitrate > 0 {
+		return a.Bitrate > b.Bitrate
+	}
+	return a.Width*a.Height > b.Width*b.Height
+}
+
+// GetCreatives returns the creative to serve for each ad, by its key, and the
+// number of ads that are left out: those without a media file to transcode or
+// without a key.
 func GetCreatives(
 	vast *vmap.VAST,
 	keyField string,
 	keyRegex string,
-) map[string]structure.ManifestAsset {
-	creatives := make(map[string]structure.ManifestAsset, len(vast.Ad))
+) (creatives map[string]structure.ManifestAsset, leftOut int) {
+	creatives = make(map[string]structure.ManifestAsset, len(vast.Ad))
 	for _, ad := range vast.Ad {
 		mediaFile := GetBestMediaFileFromVastAd(&ad)
 		adId, ok := getKey(keyField, keyRegex, &ad, mediaFile)
 		if !ok {
 			logger.Debug("Skipping ad without a usable linear creative", slog.String("id", ad.Id))
+			leftOut++
 			continue
 		}
 		creatives[adId] = structure.ManifestAsset{
@@ -102,7 +116,7 @@ func GetCreatives(
 			slog.String("title", ad.InLine.AdTitle))
 	}
 
-	return creatives
+	return creatives, leftOut
 }
 
 func MakeCreatives(creativeUrls []string) map[string]structure.ManifestAsset {
@@ -148,10 +162,10 @@ func CreateFillerAd(fillerUrl string, sequenceNum int) vmap.Ad {
 }
 
 // getKey returns the key of the creative to serve for ad. ok is false if ad has
-// no linear creative, or no universal ad id when that is the key.
+// no media file with a URL, or no universal ad id when that is the key.
 func getKey(keyField, keyRegex string, ad *vmap.Ad, mediaFile *vmap.MediaFile) (res string, ok bool) {
 	creative := linearCreative(ad)
-	if creative == nil {
+	if creative == nil || mediaFile.Text == "" {
 		return "", false
 	}
 	switch keyField {

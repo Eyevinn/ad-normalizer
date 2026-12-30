@@ -1250,3 +1250,20 @@ func TestProcessVmapRecoversFromPanicInAdBreak(t *testing.T) {
 	is.NoErr(api.processVmap(&vmapData, "", structure.ManifestFormatHLS))
 	is.Equal(len(vmapData.AdBreaks[0].AdSource.VASTData.VAST.Ad), 0) // no ads that are not transcoded
 }
+
+func TestAdsThatAreLeftOutAreReportedAsBroken(t *testing.T) {
+	is := is.New(t)
+	api, ts, storeStub, _ := setupApi()
+	defer ts.Close()
+
+	vast, err := vmap.DecodeVastScan([]byte(`<VAST version="4.0"><Ad id="1"><Wrapper></Wrapper></Ad>` +
+		`<Ad id="2"><InLine><Creatives><Creative></Creative></Creatives></InLine></Ad></VAST>`))
+	is.NoErr(err)
+	is.Equal(len(vast.Ad), 2)
+
+	api.findMissingAndDispatchJobs(&vast, "", structure.ManifestFormatHLS)
+	is.Equal(len(vast.Ad), 0)
+	is.Equal(storeStub.kpis.BrokenAds, 2)
+	is.Equal(storeStub.kpis.IngestedAds, 0)
+	is.Equal(storeStub.kpis.ServedAds, 0)
+}
