@@ -150,7 +150,8 @@ const linearCreativeXml = `<Creative><UniversalAdId idRegistry="r">UA-1</Univers
 	`<Duration>00:00:10</Duration><MediaFiles><MediaFile bitrate="5">http://example.com/1.mp4</MediaFile>` +
 	`</MediaFiles></Linear></Creative>`
 
-const companionCreativeXml = `<Creative><CompanionAds><Companion width="1" height="1"></Companion></CompanionAds></Creative>`
+const companionCreativeXml = `<Creative><CompanionAds>` +
+	`<Companion width="1" height="1"></Companion></CompanionAds></Creative>`
 
 func inLineAd(creatives string) string {
 	return `<Ad id="1"><InLine><Creatives>` + creatives + `</Creatives></InLine></Ad>`
