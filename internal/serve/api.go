@@ -536,7 +536,14 @@ func (api *API) findMissingAndDispatchJobs(
 	manifestFormat structure.ManifestFormat,
 ) {
 	logger.Debug("Finding missing creatives in VAST", slog.Int("adCount", len(vast.Ad)))
-	creatives := util.GetCreatives(vast, api.keyField, api.keyRegex)
+	creatives, leftOut := util.GetCreatives(vast, api.keyField, api.keyRegex)
+	if leftOut > 0 {
+		logger.Warn("left out ads without a usable linear creative",
+			slog.Int("leftOut", leftOut),
+			slog.Int("adCount", len(vast.Ad)),
+			slog.String("subdomain", subdomain),
+		)
+	}
 	found, missing, filteredOut := api.partitionCreatives(creatives, manifestFormat)
 	logger.Debug("partitioned creatives", slog.Int("found", len(found)), slog.Int("missing", len(missing)))
 
@@ -544,7 +551,7 @@ func (api *API) findMissingAndDispatchJobs(
 
 	api.reportKpi(normalizerMetrics.AdsHandledEventArguments{
 		Subdomain:   subdomain,
-		BrokenAds:   filteredOut,
+		BrokenAds:   filteredOut + leftOut,
 		IngestedAds: len(missing),
 		ServedAds:   len(found),
 	})
